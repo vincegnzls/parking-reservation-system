@@ -57,11 +57,10 @@ export class UserResolver {
     const users = context.dataSource.getRepository(User)
     const user = await users.findOne({ where: { username } })
 
-    if (!user) {
-      return { errors: [{ field: "username", message: "Username does not exist." }] }
-    }
-    if (!(await verifyPassword(password, user.password))) {
-      return { errors: [{ field: "password", message: "Incorrect password." }] }
+    // One message for both cases, so sign-in does not reveal which usernames exist.
+    const passwordMatches = await verifyPassword(password, user?.password ?? null)
+    if (!user || !passwordMatches) {
+      return { errors: [{ field: "password", message: "Incorrect username or password." }] }
     }
 
     if (needsRehash(user.password)) {

@@ -14,15 +14,21 @@ import {
 import NavBar from "../src/components/NavBar"
 import { LOGIN } from "../src/mutations"
 import { useMutation } from "@apollo/client"
-import { toErrorMap, withoutAuth } from "../src/utils"
+import { withoutAuth } from "../src/utils/auth"
+import { toErrorMap } from "../src/utils/format"
+
+interface LoginValues {
+  username: string
+  password: string
+}
 
 const Login: React.FC = () => {
   const [show, setShow] = React.useState(false)
   const [login] = useMutation(LOGIN)
   const router = useRouter()
 
-  const validate = (values: any) => {
-    const errors: any = {}
+  const validate = (values: LoginValues) => {
+    const errors: Partial<LoginValues> = {}
 
     if (!values.username) {
       errors.username = "Required"
@@ -71,6 +77,8 @@ const Login: React.FC = () => {
                     onChange={handleChange}
                     name="username"
                     placeholder="Username"
+                    aria-label="Username"
+                    autoComplete="username"
                   />
                   <FormErrorMessage>{errors.username}</FormErrorMessage>
                 </FormControl>
@@ -83,6 +91,8 @@ const Login: React.FC = () => {
                       onChange={handleChange}
                       name="password"
                       placeholder="Password"
+                      aria-label="Password"
+                      autoComplete="current-password"
                     />
                     <InputRightElement width="4.5rem">
                       <Button

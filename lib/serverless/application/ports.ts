@@ -30,6 +30,11 @@ export interface NewVehicle extends StayStart {
 
 export interface ParkingStore {
   entryPointExists(parkingLotId: number, entryPointId: number): Promise<boolean>
+  /**
+   * Makes slot allocation in one lot take turns. Without it, requests that try
+   * the same slots in a different order can deadlock.
+   */
+  lockParkingLot(parkingLotId: number): Promise<void>
   /** Available slots of the lot with their distance from the given entrance. */
   findAvailableSlots(parkingLotId: number, entryPointId: number): Promise<SlotCandidate[]>
   lockSlot(slotId: number): Promise<SlotRecord | null>

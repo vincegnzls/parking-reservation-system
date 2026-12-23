@@ -8,24 +8,31 @@ import {
   useColorMode,
   Link,
 } from "@chakra-ui/react"
-import { useRouter, withRouter } from "next/router"
+import { useRouter } from "next/router"
 import NextLink from "next/link"
 import AddParkingLotModal from "./AddParkingLotModal"
 import ParkModal from "./ParkModal"
 import { useMutation } from "@apollo/client"
 import { LOGOUT } from "../mutations"
+import type { Operator } from "../types"
 
-const NavBarContent: React.FC<any> = ({
+export interface NavBarProps {
+  fetchParkingLots?: () => Promise<void>
+  fetchParkingSlots?: () => Promise<void>
+  me?: Operator
+}
+
+const NavBarContent = ({
   fetchParkingLots,
   fetchParkingSlots,
   me,
-}) => {
+}: NavBarProps) => {
   const { colorMode, toggleColorMode } = useColorMode()
   const router = useRouter()
-  const [logout] = useMutation(LOGOUT)
+  const [logout, { client }] = useMutation(LOGOUT)
 
   const renderNavButtons = () => {
-    const navButtons: React.ReactElement<any>[] = []
+    const navButtons: React.ReactElement[] = []
 
     if (router.pathname === "/") {
       navButtons.push(
@@ -39,6 +46,7 @@ const NavBarContent: React.FC<any> = ({
 
     navButtons.push(
       <Button
+        aria-label={colorMode === "light" ? "Use dark mode" : "Use light mode"}
         onClick={toggleColorMode}
         size="md"
         ml={2}
@@ -51,7 +59,13 @@ const NavBarContent: React.FC<any> = ({
 
     if (me) {
       const onLogout = async () => {
-        await logout()
+        try {
+          await logout()
+        } catch (_) {
+          // An expired session is already signed out; /login re-checks it.
+        }
+        // Do not leave this operator's data in the cache for the next one.
+        await client.clearStore()
         await router.push("/login")
       }
 
@@ -93,5 +107,5 @@ const NavBarContent: React.FC<any> = ({
   )
 }
 
-export default withRouter(NavBarContent)
+export default NavBarContent
 

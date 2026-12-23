@@ -1,0 +1,118 @@
+"""
+A date-time string at UTC, such as 2007-12-03T10:15:30Z, compliant with the `date-time` format outlined in section 5.6 of the RFC 3339 profile of the ISO 8601 standard for representation of dates and times using the Gregorian calendar.This scalar is serialized to a string in ISO 8601 format and parsed from a string in ISO 8601 format.
+"""
+scalar DateTimeISO
+
+type EntryPoint {
+  id: ID!
+  name: String!
+  parkingLot: ParkingLot!
+  parkingSlotDistances: [EntryPointToParkingSlotDistance!]!
+  vehicle: [Vehicle!]!
+}
+
+type EntryPointToParkingSlotDistance {
+  distance: Float!
+  entryPoint: EntryPoint!
+  id: ID!
+  parkingSlot: ParkingSlot!
+}
+
+type FieldError {
+  field: String!
+  message: String!
+}
+
+type Mutation {
+  createParkingLot(args: ParkingLotArgs!): ParkingLot
+  login(password: String!, username: String!): UserResponse!
+  logout: Boolean!
+  park(args: ParkArgs!): ParkResponse!
+  registerUser(firstName: String!, lastName: String!, password: String!, username: String!): User!
+  unpark(args: UnparkArgs!): ParkResponse!
+}
+
+input ParkArgs {
+  checkInTime: DateTimeISO
+  entryPointId: Float!
+  parkingLotId: Float!
+  plateNumber: String!
+  size: Float!
+}
+
+type ParkResponse {
+  errorMessage: String
+  vehicle: Vehicle
+}
+
+type ParkingLot {
+  availableSlots: Float!
+  entryPoints: [EntryPoint!]!
+  entryPointsCount: Float!
+  id: ID!
+  parkingSlots: [ParkingSlot!]!
+  parkingSlotsCount: Float!
+  vehicleLastParked: [Vehicle!]
+}
+
+input ParkingLotArgs {
+  entryPointsCount: Float!
+  lCount: Float!
+  mCount: Float!
+  sCount: Float!
+}
+
+type ParkingSlot {
+  entryPointDistances: [EntryPointToParkingSlotDistance!]!
+  id: ID!
+  isAvailable: Boolean!
+  parkingLot: ParkingLot!
+  type: Float!
+  vehicle: Vehicle
+}
+
+type Query {
+  getEntryPointsById(id: Float!): [EntryPoint!]
+  getFeeToPay(checkOutTime: DateTimeISO!, id: Float!): Float
+  getParkingLotById(id: Float!): ParkingLot
+  getParkingLots: [ParkingLot!]
+  getUser(userId: Float!): User!
+  getVehicleById(id: Float!): Vehicle
+  getVehicleByPlateNumber(plateNumber: String!): Vehicle
+  getVehicles: [Vehicle!]
+  me: User
+}
+
+input UnparkArgs {
+  checkOutTime: DateTimeISO
+  parkingSlotId: Float!
+}
+
+type User {
+  firstName: String!
+  lastName: String!
+  userId: ID!
+  username: String!
+}
+
+type UserResponse {
+  errors: [FieldError!]
+  user: User
+}
+
+type Vehicle {
+  checkInTime: DateTimeISO
+  checkOutTime: DateTimeISO
+  hoursParked: Float!
+  id: ID!
+  isContinuousRate: Boolean!
+  lastBillPaid: Float
+  lastCheckInTime: DateTimeISO
+  lastEntryPoint: EntryPoint
+  lastParkingLot: ParkingLot
+  parkingSlot: ParkingSlot
+  plateNumber: String!
+  size: Float!
+  totalBill: Float! @deprecated(reason: "Use getFeeToPay, which applies the continuous-stay rules.")
+  totalContinuousBill: Float!
+}

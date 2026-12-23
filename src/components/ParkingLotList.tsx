@@ -1,8 +1,13 @@
 import { Heading, SimpleGrid, Spinner } from "@chakra-ui/react"
-import React from "react"
+import type { ParkingLotSummary } from "../types"
 import ParkingLotItem from "./ParkingLotItem"
 
-const ParkingLotList: React.FC<any> = ({ loading, parkingLots }) => {
+interface ParkingLotListProps {
+  loading: boolean
+  parkingLots: ParkingLotSummary[]
+}
+
+const ParkingLotList = ({ loading, parkingLots }: ParkingLotListProps) => {
   return (
     <SimpleGrid spacing={2} columns={6} minChildWidth="230px" mt={8}>
       {loading ? (
@@ -13,10 +18,10 @@ const ParkingLotList: React.FC<any> = ({ loading, parkingLots }) => {
           color="blue.500"
           size="xl"
         />
-      ) : parkingLots && parkingLots.length ? (
-        parkingLots.map((parkingLot: any, index: number) => {
-          return <ParkingLotItem key={index} parkingLot={parkingLot} />
-        })
+      ) : parkingLots.length ? (
+        parkingLots.map((parkingLot) => (
+          <ParkingLotItem key={parkingLot.id} parkingLot={parkingLot} />
+        ))
       ) : (
         <Heading size="lg" opacity={0.7}>
           No parking lots yet. Use Add Parking Lot to create one.

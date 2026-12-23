@@ -1,6 +1,6 @@
 # ADR 0002: Transactions and row locking for park and unpark
 
-Status: accepted (2026-12-08)
+Status: accepted (2026-12-08), amended (2026-12-23)
 
 ## Context
 
@@ -14,7 +14,8 @@ requests could pick the same slot, and a failure midway left partial writes.
 - Every command runs in one `READ COMMITTED` transaction
   (`TypeOrmUnitOfWork.transaction`).
 - `park` locks the vehicle row by plate first, so two requests for the same
-  vehicle serialize. It then reads candidate slots without locks, ranks them
+  vehicle serialize, and then the parking lot row, so allocations in one lot
+  take turns (see the amendment below). It then reads candidate slots without locks, ranks them
   in the domain, and locks the chosen slot with `SELECT ... FOR UPDATE`
   (`pessimistic_write`). PostgreSQL returns the latest committed row once the
   lock is granted, so `isAvailable` is re-checked; if the slot was taken, the
@@ -37,10 +38,20 @@ requests could pick the same slot, and a failure midway left partial writes.
 
 ## Consequences
 
-- Lock order is vehicle then slot for `park` and slot then vehicle for
+- Lock order is vehicle, lot, then slot for `park` and slot then vehicle for
   `unpark`. They cannot deadlock on the same pair: `park` stops before locking
   any slot when the vehicle is already parked. PostgreSQL's deadlock detector
   remains the backstop.
 - Locking queries select from one table, because PostgreSQL rejects
   `FOR UPDATE` on the nullable side of an outer join. Related ids are read in
   separate statements.
+
+## Amendment (2026-12-23): lock the lot before choosing a slot
+
+The original version locked candidate slots without the lot lock. A request
+keeps the lock on every slot it finds taken, and each entrance ranks slots in
+its own order, so simultaneous requests from different entrances could wait on
+each other. PostgreSQL then aborted one with "deadlock detected", which the
+operator saw as a server error. The integration tests reproduce this. Requests
+for different lots still run in parallel, and `unpark` does not take the lot
+lock.

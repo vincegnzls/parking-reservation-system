@@ -10,15 +10,13 @@ const compat = new FlatCompat({
 
 export default tseslint.config(
   {
-    ignores: [".next/**", "out/**", "build/**", "coverage/**", "node_modules/**", "next-env.d.ts"],
+    ignores: [".next/**", "out/**", "build/**", "coverage/**", "node_modules/**", "next-env.d.ts", "src/generated/**"],
   },
   js.configs.recommended,
   ...compat.extends("next/core-web-vitals"),
   ...tseslint.configs.recommended,
   {
     rules: {
-      // GraphQL payloads and Formik values are loosely typed across the UI.
-      "@typescript-eslint/no-explicit-any": "off",
       "@typescript-eslint/no-unused-vars": [
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" },
@@ -26,10 +24,8 @@ export default tseslint.config(
     },
   },
   {
-    // Server code (domain, application, infrastructure, API) is fully typed.
     files: ["lib/**/*.ts", "pages/api/**/*.ts", "scripts/**/*.ts", "middleware.ts"],
     rules: {
-      "@typescript-eslint/no-explicit-any": "error",
       "no-console": ["error", { allow: ["error"] }],
     },
   },

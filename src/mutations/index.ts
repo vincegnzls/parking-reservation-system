@@ -1,6 +1,22 @@
 import { gql } from "@apollo/client"
+import type { TypedDocumentNode } from "@apollo/client"
+import type {
+  CreateParkingLotMutation,
+  CreateParkingLotMutationVariables,
+  ParkMutation,
+  ParkMutationVariables,
+  UnparkMutation,
+  UnparkMutationVariables,
+  LoginMutation,
+  LoginMutationVariables,
+  LogoutMutation,
+  LogoutMutationVariables,
+} from "../generated/graphql"
 
-export const CREATE_PARKING_LOT = gql`
+export const CREATE_PARKING_LOT: TypedDocumentNode<
+  CreateParkingLotMutation,
+  CreateParkingLotMutationVariables
+> = gql`
   mutation CreateParkingLot($args: ParkingLotArgs!) {
     createParkingLot(args: $args) {
       id
@@ -8,7 +24,10 @@ export const CREATE_PARKING_LOT = gql`
     }
   }
 `
-export const PARK = gql`
+export const PARK: TypedDocumentNode<
+  ParkMutation,
+  ParkMutationVariables
+> = gql`
   mutation Park($args: ParkArgs!) {
     park(args: $args) {
       errorMessage
@@ -18,7 +37,6 @@ export const PARK = gql`
         size
         checkInTime
         checkOutTime
-        totalBill
         lastBillPaid
         parkingSlot {
           id
@@ -32,7 +50,10 @@ export const PARK = gql`
   }
 `
 
-export const UNPARK = gql`
+export const UNPARK: TypedDocumentNode<
+  UnparkMutation,
+  UnparkMutationVariables
+> = gql`
   mutation Unpark($args: UnparkArgs!) {
     unpark(args: $args) {
       errorMessage
@@ -43,7 +64,6 @@ export const UNPARK = gql`
         checkInTime
         checkOutTime
         lastBillPaid
-        totalBill
         parkingSlot {
           id
           type
@@ -56,7 +76,10 @@ export const UNPARK = gql`
   }
 `
 
-export const LOGIN = gql`
+export const LOGIN: TypedDocumentNode<
+  LoginMutation,
+  LoginMutationVariables
+> = gql`
   mutation Login($password: String!, $username: String!) {
     login(password: $password, username: $username) {
       errors {
@@ -69,8 +92,11 @@ export const LOGIN = gql`
     }
   }
 `
-export const LOGOUT = gql`
-  mutation Mutation {
+export const LOGOUT: TypedDocumentNode<
+  LogoutMutation,
+  LogoutMutationVariables
+> = gql`
+  mutation Logout {
     logout
   }
 `

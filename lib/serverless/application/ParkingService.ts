@@ -55,9 +55,13 @@ export class ParkingService {
       const vehicle = await store.lockVehicleByPlate(plateNumber)
       const stay = beginStay(vehicle, parkingLotId, entryTime)
 
-      // The candidate list is read without locks and may be stale by the time
-      // it is used, so each choice is re-checked under a row lock. A slot
-      // taken by a concurrent request is skipped in favour of the next best.
+      // One allocation per lot at a time: each entrance ranks the slots in its
+      // own order, so requests locking slots one by one would deadlock.
+      await store.lockParkingLot(parkingLotId)
+
+      // The candidate list itself is read without row locks, so each choice is
+      // re-checked under one. A slot that is no longer free is skipped in
+      // favour of the next best.
       const candidates = rankSlotCandidates(
         await store.findAvailableSlots(parkingLotId, entryPointId),
         size

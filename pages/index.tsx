@@ -4,9 +4,10 @@ import type { NextPage } from "next"
 import NavBar from "../src/components/NavBar"
 import { GET_PARKING_LOTS } from "../src/queries"
 import ParkingLotList from "../src/components/ParkingLotList"
-import { withAuth } from "../src/utils"
+import { withAuth } from "../src/utils/auth"
+import type { AuthenticatedPageProps } from "../src/utils/auth"
 
-const Home: NextPage = (props: any) => {
+const Home: NextPage<AuthenticatedPageProps> = ({ me }) => {
   const { loading, data, refetch } = useQuery(GET_PARKING_LOTS, {
     fetchPolicy: "cache-and-network",
   })
@@ -18,7 +19,7 @@ const Home: NextPage = (props: any) => {
 
   return (
     <>
-      <NavBar fetchParkingLots={fetchParkingLots} me={props.me} />
+      <NavBar fetchParkingLots={fetchParkingLots} me={me} />
       <Flex direction="column" px={{ base: 12, md: 24, lg: 36 }} pb={14}>
         <Heading size="lg">Parking Lots</Heading>
         <ParkingLotList loading={loading && !data} parkingLots={parkingLots} />

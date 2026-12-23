@@ -155,6 +155,9 @@ export class InMemoryParkingStore implements UnitOfWork {
       entryPointExists: async (parkingLotId, entryPointId) =>
         state.entryPoints.get(entryPointId)?.parkingLotId === parkingLotId,
 
+      // Transactions already run one at a time.
+      lockParkingLot: async () => undefined,
+
       findAvailableSlots: async (parkingLotId, entryPointId) => {
         const candidates: SlotCandidate[] = []
         for (const slot of state.slots.values()) {

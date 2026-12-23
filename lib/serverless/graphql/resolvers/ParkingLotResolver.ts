@@ -1,10 +1,13 @@
-import { Resolver, Mutation, Arg, Authorized, Query, Field, ObjectType, Ctx } from "type-graphql"
+import { Resolver, Mutation, Arg, Authorized, Query, Field, ObjectType, Ctx, Info } from "type-graphql"
+import type { GraphQLResolveInfo } from "graphql"
 import { isDomainError } from "../../domain/errors"
 import { EntryPoint } from "../../entities/EntryPoint"
 import { ParkingLot } from "../../entities/ParkingLot"
 import { Vehicle } from "../../entities/Vehicle"
 import { ParkArgs, ParkingLotArgs, UnparkArgs } from "../args/ParkingLotArgs"
+import { countSlotsByLot } from "../../infrastructure/slotCounts"
 import type { GraphQLContext } from "../context"
+import { selectsField } from "../selection"
 
 /**
  * Result of park and unpark. Business-rule failures (no free slot, invalid
@@ -70,21 +73,30 @@ export class ParkingLotResolver {
     return toParkResponse(context, () => context.parking.unpark(args))
   }
 
+  /**
+   * Slot totals are counted in SQL. The slots themselves (with vehicles and
+   * distances) are only loaded when the query selects `parkingSlots`.
+   */
   @Query(() => [ParkingLot], { nullable: true })
   @Authorized()
-  getParkingLots(@Ctx() context: GraphQLContext): Promise<ParkingLot[]> {
-    return context.dataSource.getRepository(ParkingLot).find({
-      relations: {
-        parkingSlots: {
-          vehicle: { lastEntryPoint: true },
-          entryPointDistances: { entryPoint: true },
-        },
-      },
-      order: {
-        entryPoints: { name: "ASC" },
-        id: "ASC",
-      },
+  async getParkingLots(
+    @Ctx() context: GraphQLContext,
+    @Info() info: GraphQLResolveInfo
+  ): Promise<ParkingLot[]> {
+    const lots = await context.dataSource.getRepository(ParkingLot).find({
+      relations: selectsField(info, "parkingSlots")
+        ? {
+            parkingSlots: {
+              vehicle: { lastEntryPoint: true },
+              entryPointDistances: { entryPoint: true },
+            },
+          }
+        : {},
+      order: { id: "ASC" },
     })
+    const counts = await countSlotsByLot(context.dataSource)
+    for (const lot of lots) lot.slotCounts = counts.get(lot.id) ?? { total: 0, available: 0 }
+    return lots
   }
 
   @Query(() => ParkingLot, { nullable: true })

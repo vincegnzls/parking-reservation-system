@@ -30,8 +30,8 @@ implements those ports.
 | --- | --- | --- |
 | `domain/` | Slot allocation, fees, continuous-stay rules, check-in and check-out validation, lot layout, plate and size validation, registration rules | Pure unit tests |
 | `application/` | Load state, apply rules, persist, all inside one transaction; re-check slot choice under a row lock | Unit tests against an in-memory fake of the ports |
-| `infrastructure/` | SQL, row locks, transactions, unique-violation mapping, migrations | Exercised by the build and type checks; needs a database to run |
-| `graphql/` | Map arguments to commands, map results and errors to the API shape | Error mapping unit tests |
+| `infrastructure/` | SQL, row locks, transactions, unique-violation mapping, migrations | `graphql/api.integration.test.ts` against PostgreSQL |
+| `graphql/` | Map arguments to commands, map results and errors to the API shape | Unit tests with fakes; `schema.graphql` snapshot; integration tests over HTTP |
 | `config.ts` | Validate environment variables once, with every problem listed | Unit tests |
 
 ## Request flow: parking a vehicle
@@ -50,7 +50,8 @@ implements those ports.
    4. locks the vehicle row by plate (`SELECT ... FOR UPDATE`) and asks the
       domain how the visit starts (`beginStay`): new stay, new stay for a
       returning vehicle, or continuation of the previous stay;
-   5. reads available slots with their distance from the entrance and ranks
+   5. locks the parking lot row, so allocations in one lot take turns, then
+      reads available slots with their distance from the entrance and ranks
       them (`rankSlotCandidates`: nearest, then smallest fitting size, then
       lowest id);
    6. locks the best candidate and re-checks it is still free; if a concurrent
@@ -103,6 +104,11 @@ User                                     (operator accounts)
 - **Errors by category** ([ADR 0005](adr/0005-error-handling.md)). Domain errors
   carry a code; park and unpark keep their `{ errorMessage, vehicle }` shape;
   unexpected errors are masked in production.
+- **Generated client types.** `schema.graphql` is snapshot-tested against the
+  resolvers and `yarn codegen` derives the client types from it, so an API
+  change that breaks a page fails the type check.
+- **Slot totals counted in SQL.** `getParkingLots` runs one grouped count and
+  loads slots, vehicles and distances only when the query selects them.
 - **Fee rules** ([ADR 0006](adr/0006-fee-rules.md)). Existing amounts are kept
   and pinned by tests; one billing bug for returning vehicles was fixed.
 
@@ -110,8 +116,6 @@ User                                     (operator accounts)
 
 - `middleware.ts` answers every request with `503` to keep public deployments
   offline. It is intentional and unchanged.
-- The browser UI still treats GraphQL data as loosely typed (`any`); ESLint
-  enforces `no-explicit-any` for server code only.
-- Lot listing queries load every slot to count them. That is fine at the
-  current scale (at most 60 slots per lot) and is the first thing to revisit
-  if lots grow.
+- Sign-in attempts are not rate limited. That needs storage shared between
+  server instances, or a limit at the hosting provider, and should be added
+  before the app is public.

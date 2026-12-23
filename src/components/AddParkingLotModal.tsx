@@ -1,4 +1,3 @@
-import React from "react"
 import { useMutation } from "@apollo/client"
 import {
   useDisclosure,
@@ -11,9 +10,9 @@ import {
   ModalCloseButton,
   ModalBody,
   ModalFooter,
-  Text,
-  Box,
   Flex,
+  FormControl,
+  FormLabel,
   Input,
 } from "@chakra-ui/react"
 import { Form, Formik } from "formik"
@@ -23,9 +22,7 @@ interface AddParkingLotModalProps {
   fetchParkingLots?: () => Promise<void>
 }
 
-const AddParkingLotModal: React.FC<AddParkingLotModalProps> = ({
-  fetchParkingLots,
-}) => {
+const AddParkingLotModal = ({ fetchParkingLots }: AddParkingLotModalProps) => {
   const { isOpen, onOpen, onClose } = useDisclosure()
   const [createParkingLot] = useMutation(CREATE_PARKING_LOT)
   const toast = useToast()
@@ -88,8 +85,8 @@ const AddParkingLotModal: React.FC<AddParkingLotModalProps> = ({
                 <ModalHeader>Add Parking Lot</ModalHeader>
                 <ModalCloseButton />
                 <ModalBody>
-                  <Box>
-                    <Text>Small Count:</Text>
+                  <FormControl>
+                    <FormLabel fontWeight="normal" mb={0}>Small Count:</FormLabel>
                     <Input
                       min={1}
                       max={20}
@@ -98,9 +95,9 @@ const AddParkingLotModal: React.FC<AddParkingLotModalProps> = ({
                       value={values.sCount}
                       onChange={handleChange}
                     />
-                  </Box>
-                  <Box mt={2}>
-                    <Text>Medium Count:</Text>
+                  </FormControl>
+                  <FormControl mt={2}>
+                    <FormLabel fontWeight="normal" mb={0}>Medium Count:</FormLabel>
                     <Input
                       min={1}
                       max={20}
@@ -109,9 +106,9 @@ const AddParkingLotModal: React.FC<AddParkingLotModalProps> = ({
                       value={values.mCount}
                       onChange={handleChange}
                     />
-                  </Box>
-                  <Box mt={2}>
-                    <Text>Large Count:</Text>
+                  </FormControl>
+                  <FormControl mt={2}>
+                    <FormLabel fontWeight="normal" mb={0}>Large Count:</FormLabel>
                     <Input
                       min={1}
                       max={20}
@@ -120,9 +117,9 @@ const AddParkingLotModal: React.FC<AddParkingLotModalProps> = ({
                       value={values.lCount}
                       onChange={handleChange}
                     />
-                  </Box>
-                  <Box mt={2}>
-                    <Text>Number of Entry Points:</Text>
+                  </FormControl>
+                  <FormControl mt={2}>
+                    <FormLabel fontWeight="normal" mb={0}>Number of Entry Points:</FormLabel>
                     <Input
                       min={3}
                       max={10}
@@ -131,7 +128,7 @@ const AddParkingLotModal: React.FC<AddParkingLotModalProps> = ({
                       value={values.entryPointsCount}
                       onChange={handleChange}
                     />
-                  </Box>
+                  </FormControl>
                 </ModalBody>
 
                 <ModalFooter>

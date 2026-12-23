@@ -40,6 +40,15 @@ export class TypeOrmParkingStore implements ParkingStore {
     })
   }
 
+  async lockParkingLot(parkingLotId: number): Promise<void> {
+    await this.manager
+      .createQueryBuilder(ParkingLot, "lot")
+      .select("lot.id", "id")
+      .where("lot.id = :parkingLotId", { parkingLotId })
+      .setLock("pessimistic_write")
+      .getRawOne()
+  }
+
   async findAvailableSlots(parkingLotId: number, entryPointId: number): Promise<SlotCandidate[]> {
     const rows = await this.manager
       .createQueryBuilder(EntryPointToParkingSlotDistance, "distance")

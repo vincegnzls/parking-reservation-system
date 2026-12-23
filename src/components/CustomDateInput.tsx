@@ -1,8 +1,10 @@
 import { Input } from "@chakra-ui/react"
-import React, { forwardRef } from "react"
+import type { InputProps } from "@chakra-ui/react"
+import { forwardRef } from "react"
 
-const CustomDateInput = forwardRef(({ value, onClick }: any, ref: any) => (
-  <Input type="text" ref={ref} required value={value} onClick={onClick} />
+/** Chakra-styled input for react-datepicker, which supplies the props. */
+const CustomDateInput = forwardRef<HTMLInputElement, InputProps>((props, ref) => (
+  <Input {...props} type="text" ref={ref} />
 ))
 
 CustomDateInput.displayName = "CustomDateInput"

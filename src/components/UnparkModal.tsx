@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import { useLazyQuery, useMutation } from "@apollo/client"
 import {
   Button,
@@ -12,6 +12,8 @@ import {
   Text,
   Box,
   Flex,
+  FormControl,
+  FormLabel,
   Alert,
   AlertIcon,
   useToast,
@@ -22,56 +24,55 @@ import "react-datepicker/dist/react-datepicker.css"
 import { Form, Formik } from "formik"
 import { UNPARK } from "../mutations"
 import CustomDateInput from "./CustomDateInput"
-import moment from "moment"
-import { currencyFormat } from "../utils"
+import { currencyFormat, formatDateTime, nowOrLater } from "../utils/format"
 import { ParkingType } from "../types"
+import type { ParkingSlotDetails } from "../types"
 import { GET_FEE_TO_PAY } from "../queries"
 
 interface UnparkModalProps {
   fetchParkingSlots?: () => Promise<void>
-  parkingSlot: any
+  parkingSlot: ParkingSlotDetails
   isOpen: boolean
   onClose: () => void
 }
 
-const UnparkModal: React.FC<UnparkModalProps> = ({
+const UnparkModal = ({
   fetchParkingSlots,
   parkingSlot,
   isOpen,
   onClose,
-}) => {
+}: UnparkModalProps) => {
   const toast = useToast()
   const [unpark] = useMutation(UNPARK)
-  const [getFee, { loading, data }] = useLazyQuery(GET_FEE_TO_PAY, {
+  const [getFee, { loading, data, error: feeError }] = useLazyQuery(GET_FEE_TO_PAY, {
     fetchPolicy: "no-cache",
   })
   const [checkOutTime, setCheckOutTime] = useState<Date | null>(new Date())
   const [errorMessage, setErrorMessage] = useState<string>("")
-  const vehicle = parkingSlot?.vehicle
+  const vehicle = parkingSlot.vehicle
 
   useEffect(() => {
-    if (vehicle?.lastCheckInTime) {
-      setCheckOutTime(new Date(vehicle.lastCheckInTime))
+    if (isOpen) {
+      setCheckOutTime(nowOrLater(vehicle?.lastCheckInTime))
+      setErrorMessage("")
     }
-    setErrorMessage("")
-  }, [vehicle])
+  }, [isOpen, vehicle])
 
   useEffect(() => {
-    if (vehicle && checkOutTime) {
-      getFee({
-        variables: { id: parseInt(vehicle.id), checkOutTime },
-      }).catch(() => setErrorMessage("Could not calculate the fee."))
+    if (isOpen && vehicle && checkOutTime) {
+      // Failures are reported through `feeError`; the promise never rejects.
+      void getFee({ variables: { id: Number(vehicle.id), checkOutTime } })
     }
-  }, [vehicle, checkOutTime, getFee])
+  }, [isOpen, vehicle, checkOutTime, getFee])
 
   const getFeeDisplay = () => {
     if (loading) {
       return <Spinner size="sm" />
     }
-    if (data && data.getFeeToPay) {
-      return `P${currencyFormat(data.getFeeToPay)}`
+    if (feeError) {
+      return "Could not calculate the fee."
     }
-    return "P0.00"
+    return typeof data?.getFeeToPay === "number" ? `P${currencyFormat(data.getFeeToPay)}` : "-"
   }
 
   const onSubmit = async () => {
@@ -82,7 +83,7 @@ const UnparkModal: React.FC<UnparkModalProps> = ({
       result = await unpark({
         variables: {
           args: {
-            parkingSlotId: parseInt(parkingSlot.id),
+            parkingSlotId: Number(parkingSlot.id),
             checkOutTime,
           },
         },
@@ -93,7 +94,7 @@ const UnparkModal: React.FC<UnparkModalProps> = ({
     }
 
     const response = result.data?.unpark
-    if (!response || response.errorMessage) {
+    if (!response?.vehicle || response.errorMessage) {
       setErrorMessage(response?.errorMessage ?? "Checkout failed. Please try again.")
       return
     }
@@ -103,7 +104,7 @@ const UnparkModal: React.FC<UnparkModalProps> = ({
       description: `Vehicle with plate number ${
         response.vehicle.plateNumber
       } has successfully been checked out! Total fee paid is P${currencyFormat(
-        response.vehicle.lastBillPaid
+        response.vehicle.lastBillPaid ?? 0
       )}.`,
       status: "success",
       duration: 9000,
@@ -140,23 +141,23 @@ const UnparkModal: React.FC<UnparkModalProps> = ({
                   <Text mb={1}>
                     Last Check In Time:{" "}
                     <b>
-                      {moment(vehicle.lastCheckInTime).format(
-                        "MMM D, YYYY, h:mm A"
-                      )}
+                      {vehicle.lastCheckInTime ? formatDateTime(vehicle.lastCheckInTime) : "-"}
                     </b>
                   </Text>
-                  <Text mb={1}>Check Out Time:</Text>
-                  <DatePicker
-                    name="checkOutTime"
-                    required
-                    selected={checkOutTime}
-                    minDate={moment(vehicle.lastCheckInTime).toDate()}
-                    onChange={(date) => setCheckOutTime(date)}
-                    showTimeSelect
-                    dateFormat="MMM d, yyyy h:mm aa"
-                    timeIntervals={1}
-                    customInput={<CustomDateInput />}
-                  />
+                  <FormControl>
+                    <FormLabel fontWeight="normal" mb={1}>Check Out Time:</FormLabel>
+                    <DatePicker
+                      name="checkOutTime"
+                      required
+                      selected={checkOutTime}
+                      minDate={vehicle.lastCheckInTime ? new Date(vehicle.lastCheckInTime) : undefined}
+                      onChange={(date) => setCheckOutTime(date)}
+                      showTimeSelect
+                      dateFormat="MMM d, yyyy h:mm aa"
+                      timeIntervals={1}
+                      customInput={<CustomDateInput />}
+                    />
+                  </FormControl>
                   <Text mt={1}>
                     Fee: <b>{getFeeDisplay()}</b>
                   </Text>

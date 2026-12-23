@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import { useLazyQuery, useMutation, useQuery } from "@apollo/client"
 import {
   useDisclosure,
@@ -10,9 +10,9 @@ import {
   ModalCloseButton,
   ModalBody,
   ModalFooter,
-  Text,
-  Box,
   Flex,
+  FormControl,
+  FormLabel,
   Input,
   Select,
   Alert,
@@ -22,21 +22,29 @@ import {
 import DatePicker from "react-datepicker"
 import "react-datepicker/dist/react-datepicker.css"
 import { Form, Formik } from "formik"
-import { useRouter, withRouter } from "next/router"
+import { useRouter } from "next/router"
 import { GET_ENTRY_POINTS_BY_ID, GET_VEHICLE_BY_PLATE_NUMBER } from "../queries"
-import { ParkingLotQuery, VehicleSize } from "../types"
+import { VehicleSize, parseLotId } from "../types"
+import { nowOrLater } from "../utils/format"
 import { PARK } from "../mutations"
 import CustomDateInput from "./CustomDateInput"
 
-const ParkModal: React.FC<any> = ({ fetchParkingSlots }) => {
+interface ParkModalProps {
+  fetchParkingSlots?: () => Promise<void>
+}
+
+const initialValues = { entryPointId: "", plateNumber: "" }
+
+const VEHICLE_SIZES = [VehicleSize.S, VehicleSize.M, VehicleSize.L]
+
+/** Mounted only while the dialog is open, so every visit starts clean. */
+const ParkForm = ({ fetchParkingSlots, onClose }: ParkModalProps & { onClose: () => void }) => {
   const router = useRouter()
   const toast = useToast()
-  const { id }: ParkingLotQuery = router.query
-  const { isOpen, onOpen, onClose } = useDisclosure()
-  const parkingLotId = Number(id)
+  const parkingLotId = parseLotId(router.query.id) ?? 0
   const entryPointsQuery = useQuery(GET_ENTRY_POINTS_BY_ID, {
     variables: { id: parkingLotId },
-    skip: !Number.isSafeInteger(parkingLotId) || parkingLotId < 1,
+    skip: parkingLotId === 0,
   })
   const [getVehicle, { data }] = useLazyQuery(
     GET_VEHICLE_BY_PLATE_NUMBER,
@@ -47,50 +55,20 @@ const ParkModal: React.FC<any> = ({ fetchParkingSlots }) => {
   const [errorMessage, setErrorMessage] = useState<string>("")
   const [carSize, setCarSize] = useState<string>("")
 
+  const knownVehicle = data?.getVehicleByPlateNumber
+  const lastCheckOut = knownVehicle?.checkOutTime
+
+  // Fill in the size of a returning vehicle, and clear it again when the plate
+  // changes to one we do not know. A size picked by hand is left alone.
   useEffect(() => {
-    if (!isOpen) {
-      setCheckInTime(new Date())
-      setCarSize("")
-    }
-  }, [isOpen])
+    setCarSize(knownVehicle ? String(knownVehicle.size) : "")
+    // The API rejects a check-in before the previous check-out. Otherwise the
+    // default stays "now": defaulting to the previous check-out would bill the
+    // time in between as part of a continuous stay.
+    if (knownVehicle?.checkOutTime) setCheckInTime(nowOrLater(knownVehicle.checkOutTime))
+  }, [knownVehicle?.id, knownVehicle?.size, knownVehicle?.checkOutTime]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    if (data?.getVehicleByPlateNumber) {
-      if (data?.getVehicleByPlateNumber.checkOutTime) {
-        setCheckInTime(new Date(data?.getVehicleByPlateNumber.checkOutTime))
-      }
-      if (data?.getVehicleByPlateNumber.size) {
-        setCarSize(data?.getVehicleByPlateNumber.size)
-      }
-    } else {
-      setCheckInTime(new Date())
-      setCarSize("")
-    }
-  }, [data])
-
-  const renderEntryPointOptions = () => {
-    if (entryPointsQuery.data) {
-      return entryPointsQuery.data.getEntryPointsById.map(
-        (entryPoint: any, idx: number) => (
-          <option key={idx} value={entryPoint.id}>
-            {entryPoint.name}
-          </option>
-        )
-      )
-    }
-  }
-
-  const renderCarSizeOptions = () => {
-    return Object.keys(VehicleSize)
-      .filter((key) => isNaN(Number(key)))
-      .map((key: any, index: number) => (
-        <option key={index} value={VehicleSize[key]}>
-          {key}
-        </option>
-      ))
-  }
-
-  const onSubmit = async (values: any) => {
+  const onSubmit = async (values: typeof initialValues) => {
     setErrorMessage("")
 
     let result
@@ -138,14 +116,114 @@ const ParkModal: React.FC<any> = ({ fetchParkingSlots }) => {
     }
   }
 
-  const onPlateNumberChange = async (e: any, handleChange: any) => {
-    handleChange(e)
-    const plateNumber = e.target.value.trim()
-    if (plateNumber) {
-      await getVehicle({ variables: { plateNumber } })
-    }
+  const onPlateNumberChange = (value: string) => {
+    const plateNumber = value.trim()
+    // A failed lookup only means the form is not pre-filled.
+    if (plateNumber) void getVehicle({ variables: { plateNumber } })
   }
 
+  return (
+    <Formik
+      initialValues={initialValues}
+      onSubmit={onSubmit}
+    >
+      {({ values, handleChange, isSubmitting }) => (
+        <Form>
+          <ModalHeader>Park a Car</ModalHeader>
+          <ModalCloseButton />
+          <ModalBody>
+            <FormControl>
+              <FormLabel fontWeight="normal" mb={0}>Entry Point:</FormLabel>
+              <Select
+                placeholder="Select Entry Point"
+                name="entryPointId"
+                required
+                value={values.entryPointId}
+                onChange={handleChange}
+              >
+                {entryPointsQuery.data?.getEntryPointsById?.map((entryPoint) => (
+                  <option key={entryPoint.id} value={entryPoint.id}>
+                    {entryPoint.name}
+                  </option>
+                ))}
+              </Select>
+            </FormControl>
+            <FormControl mt={2}>
+              <FormLabel fontWeight="normal" mb={0}>Plate Number:</FormLabel>
+              <Input
+                maxLength={20}
+                type="text"
+                name="plateNumber"
+                required
+                value={values.plateNumber}
+                onChange={(event) => {
+                  handleChange(event)
+                  onPlateNumberChange(event.target.value)
+                }}
+              />
+            </FormControl>
+            <FormControl mt={2}>
+              <FormLabel fontWeight="normal" mb={0}>Size:</FormLabel>
+              <Select
+                placeholder="Select Car Size"
+                name="size"
+                required
+                value={carSize}
+                onChange={(e) => setCarSize(e.target.value)}
+              >
+                {VEHICLE_SIZES.map((size) => (
+                  <option key={size} value={size}>
+                    {VehicleSize[size]}
+                  </option>
+                ))}
+              </Select>
+            </FormControl>
+            <FormControl mt={2}>
+              <FormLabel fontWeight="normal" mb={0}>Check In Time:</FormLabel>
+              <DatePicker
+                name="checkInTime"
+                minDate={lastCheckOut ? new Date(lastCheckOut) : undefined}
+                required
+                selected={checkInTime}
+                onChange={(date) => setCheckInTime(date)}
+                showTimeSelect
+                dateFormat="MMM d, yyyy h:mm aa"
+                timeIntervals={1}
+                customInput={<CustomDateInput />}
+              />
+            </FormControl>
+            {errorMessage.length ? (
+              <Alert status="error" mt={4}>
+                <AlertIcon />
+                {errorMessage}
+              </Alert>
+            ) : null}
+          </ModalBody>
+
+          <ModalFooter>
+            <Flex justifyContent="space-between" w="100%">
+              <Button
+                type="submit"
+                _hover={{ opacity: 0.8 }}
+                bg="#37b47e"
+                color="white"
+                isLoading={isSubmitting}
+              >
+                Park
+              </Button>
+              <Button colorScheme="blue" onClick={onClose}>
+                Close
+              </Button>
+            </Flex>
+          </ModalFooter>
+        </Form>
+      )}
+    </Formik>
+  )
+}
+
+const ParkModal = ({ fetchParkingSlots }: ParkModalProps) => {
+  const { isOpen, onOpen, onClose } = useDisclosure()
 
   return (
     <>
@@ -162,99 +240,11 @@ const ParkModal: React.FC<any> = ({ fetchParkingSlots }) => {
       <Modal isOpen={isOpen} onClose={onClose}>
         <ModalOverlay />
         <ModalContent>
-          <Formik
-            initialValues={{
-              entryPointId: "",
-              plateNumber: "",
-              size: "",
-            }}
-            onSubmit={onSubmit}
-          >
-            {({ values, handleChange, isSubmitting }) => (
-              <Form>
-                <ModalHeader>Park a Car</ModalHeader>
-                <ModalCloseButton />
-                <ModalBody>
-                  <Box>
-                    <Text>Entry Point:</Text>
-                    <Select
-                      placeholder="Select Entry Point"
-                      name="entryPointId"
-                      required
-                      value={values.entryPointId}
-                      onChange={handleChange}
-                    >
-                      {renderEntryPointOptions()}
-                    </Select>
-                  </Box>
-                  <Box mt={2}>
-                    <Text>Plate Number:</Text>
-                    <Input
-                      maxLength={20}
-                      type="text"
-                      name="plateNumber"
-                      required
-                      value={values.plateNumber}
-                      onChange={(e) => onPlateNumberChange(e, handleChange)}
-                    />
-                  </Box>
-                  <Box mt={2}>
-                    <Text>Size:</Text>
-                    <Select
-                      placeholder="Select Car Size"
-                      name="size"
-                      required
-                      value={carSize}
-                      onChange={(e) => setCarSize(e.target.value)}
-                    >
-                      {renderCarSizeOptions()}
-                    </Select>
-                  </Box>
-                  <Box mt={2}>
-                    <Text>Check In Time:</Text>
-                    <DatePicker
-                      name="checkInTime"
-                      minDate={checkInTime ?? undefined}
-                      required
-                      selected={checkInTime}
-                      onChange={(date) => setCheckInTime(date)}
-                      showTimeSelect
-                      dateFormat="MMM d, yyyy h:mm aa"
-                      timeIntervals={1}
-                      customInput={<CustomDateInput />}
-                    />
-                  </Box>
-                  {errorMessage.length ? (
-                    <Alert status="error" mt={4}>
-                      <AlertIcon />
-                      {errorMessage}
-                    </Alert>
-                  ) : null}
-                </ModalBody>
-
-                <ModalFooter>
-                  <Flex justifyContent="space-between" w="100%">
-                    <Button
-                      type="submit"
-                      _hover={{ opacity: 0.8 }}
-                      bg="#37b47e"
-                      color="white"
-                      isLoading={isSubmitting}
-                    >
-                      Park
-                    </Button>
-                    <Button colorScheme="blue" onClick={onClose}>
-                      Close
-                    </Button>
-                  </Flex>
-                </ModalFooter>
-              </Form>
-            )}
-          </Formik>
+          <ParkForm fetchParkingSlots={fetchParkingSlots} onClose={onClose} />
         </ModalContent>
       </Modal>
     </>
   )
 }
 
-export default withRouter(ParkModal)
+export default ParkModal

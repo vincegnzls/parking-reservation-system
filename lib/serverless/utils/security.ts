@@ -30,12 +30,20 @@ export async function hashPassword(password: string): Promise<string> {
   return `${HASH_PREFIX}${salt}$${derivedKey.toString("hex")}`
 }
 
+/** Well-formed hash no password matches, compared when the user is unknown. */
+const UNKNOWN_USER_HASH = `${HASH_PREFIX}${"0".repeat(32)}$${"0".repeat(128)}`
+
 /** True for passwords stored before hashing was introduced. */
 export function needsRehash(stored: string): boolean {
   return !stored.startsWith(HASH_PREFIX)
 }
 
-export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+/**
+ * Pass `null` for an unknown user: the check then fails after the same work as
+ * a wrong password, so response times do not reveal which usernames exist.
+ */
+export async function verifyPassword(password: string, hash: string | null): Promise<boolean> {
+  const stored = hash ?? UNKNOWN_USER_HASH
   if (needsRehash(stored)) {
     if (password.length !== stored.length) return false
     return timingSafeEqual(Buffer.from(password), Buffer.from(stored))

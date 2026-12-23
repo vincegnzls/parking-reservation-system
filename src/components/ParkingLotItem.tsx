@@ -1,7 +1,8 @@
 import { Box, Flex, Heading, Text } from "@chakra-ui/react"
 import NextLink from "next/link"
+import type { ParkingLotSummary } from "../types"
 
-const ParkingLotItem: React.FC<any> = ({ index, parkingLot }) => {
+const ParkingLotItem = ({ parkingLot }: { parkingLot: ParkingLotSummary }) => {
   return (
     <Box
       mr={2}
@@ -19,7 +20,6 @@ const ParkingLotItem: React.FC<any> = ({ index, parkingLot }) => {
       transition="0.3s"
     >
       <NextLink
-        key={index}
         href="/parking-lot/[id]"
         as={`/parking-lot/${parkingLot.id}`}
       >

@@ -6,6 +6,7 @@ import {
   Relation,
   Column,
 } from "typeorm"
+import type { SlotCounts } from "../infrastructure/slotCounts"
 import { EntryPoint } from "./EntryPoint"
 import { ParkingSlot } from "./ParkingSlot"
 import { Vehicle } from "./Vehicle"
@@ -40,16 +41,19 @@ export class ParkingLot {
   @Column("integer")
   entryPointsCount!: number
 
+  /** Set by queries that count slots in SQL instead of loading them. */
+  slotCounts?: SlotCounts
+
   @Field(() => Number)
   parkingSlotsCount(): number {
-    return this.parkingSlots.length
+    return this.slotCounts?.total ?? this.parkingSlots.length
   }
 
   @Field(() => Number)
   availableSlots(): number {
-    const parkingSlots = this.parkingSlots.filter(
-      (parkingSlot) => parkingSlot.isAvailable
+    return (
+      this.slotCounts?.available ??
+      this.parkingSlots.filter((parkingSlot) => parkingSlot.isAvailable).length
     )
-    return parkingSlots.length
   }
 }
